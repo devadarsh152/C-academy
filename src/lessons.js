@@ -2696,6 +2696,5 @@ export const STANDARD_LESSONS = LESSONS.filter(
 
 export const UNREAL_LESSONS = LESSONS.filter(
   lesson => lesson.lv === 'Unreal'
-<<<<<<< HEAD
 );
 
