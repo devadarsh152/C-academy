@@ -1152,7 +1152,7 @@ export const LESSONS = [
       },
       {
         heading: '4. Unreal FString',
-        content: 'FString is Unreal Engine's general-purpose mutable string type. It is useful for storing and modifying text in gameplay code.',
+        content: "FString is Unreal Engine's general-purpose mutable string type. It is useful for storing and modifying text in gameplay code.",
         code: 'FString PlayerName = TEXT("Hero");'
       },
       {
