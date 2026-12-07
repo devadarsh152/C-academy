@@ -59,3 +59,81 @@ h1{background:linear-gradient(90deg,#6c5ce7,#00cec9,#fd79a8,#6c5ce7);background-
   border-color: var(--ac);
   box-shadow: 0 5px 15px rgba(108, 92, 231, 0.25);
 }
+/* Detailed lesson layout */
+
+.lesson-section {
+  margin: 24px 0;
+  padding: 18px;
+  border: 1px solid var(--bd);
+  border-radius: 12px;
+  background: var(--card);
+}
+
+.lesson-section h3 {
+  margin-top: 0;
+  margin-bottom: 12px;
+  color: var(--ac);
+}
+
+.lesson-section p {
+  line-height: 1.8;
+  white-space: pre-line;
+}
+
+.lesson-section li {
+  margin-bottom: 9px;
+  line-height: 1.7;
+}
+
+.lesson-section pre {
+  overflow-x: auto;
+  padding: 16px;
+  border-radius: 9px;
+  background: var(--cb);
+  color: var(--ct);
+  line-height: 1.7;
+}
+
+.code-explanation {
+  margin: 18px 0;
+}
+
+.practice-item,
+.quiz-item {
+  margin: 18px 0;
+  padding: 14px;
+  border: 1px solid var(--bd);
+  border-radius: 9px;
+}
+
+.quiz-options {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.quiz-option {
+  padding: 12px;
+  text-align: left;
+  border: 1px solid var(--bd);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--tx);
+  cursor: pointer;
+}
+
+.quiz-option:hover,
+.quiz-option.selected {
+  border-color: var(--ac);
+  background: var(--bg);
+}
+
+.quiz-correct {
+  color: #16a34a;
+  font-weight: 600;
+}
+
+.quiz-incorrect {
+  color: #dc2626;
+  font-weight: 600;
+}
