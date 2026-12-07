@@ -116,3 +116,12 @@ export const LESSONS=[
  start:'void AShooter::Fire()\n{\n    FHitResult Hit;\n}',
  chk:[[/GetWorld\s*\(\s*\)\s*->\s*SpawnActor\s*<\s*AEnemy\s*>\s*\(\s*EnemyClass\s*,\s*Location\s*,\s*Rotation\s*\)/,'GetWorld()->SpawnActor<AEnemy>(EnemyClass, Location, Rotation)'],[/if\s*\(\s*GetWorld\s*\(\s*\)\s*->\s*LineTraceSingleByChannel\s*\(\s*Hit\s*,\s*Start\s*,\s*End\s*,\s*ECC_Visibility\s*\)\s*\)/,'if (GetWorld()->LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility))']]},
 ];
+// Standard C++ lessons
+export const STANDARD_LESSONS = LESSONS.filter(
+  lesson => ['Beginner', 'Intermediate', 'Advanced'].includes(lesson.lv)
+)
+
+// Unreal Engine C++ lessons
+export const UNREAL_LESSONS = LESSONS.filter(
+  lesson => lesson.lv === 'Unreal'
+)
