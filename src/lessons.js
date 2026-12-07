@@ -1438,7 +1438,7 @@ export const LESSONS = [
       },
       {
         heading: '6. Unreal TArray',
-        content: 'TArray is Unreal Engine's dynamic array type. It is commonly used for collections of objects and values. Useful functions include Add(), Num(), Remove() and Empty().',
+        content: 'TArray is Unreal Engine\'s dynamic array type. It is commonly used for collections of objects and values. Useful functions include Add(), Num(), Remove() and Empty().',
         code: 'TArray<int32> Scores;\nScores.Add(10);\nScores.Add(20);'
       },
       {
@@ -1620,7 +1620,7 @@ export const LESSONS = [
       'Capturing a variable by reference when its lifetime is too short.',
       'Confusing capture by value with capture by reference.',
       'Forgetting required algorithm headers.',
-      'Capturing this without considering the object's lifetime.'
+      'Capturing this without considering the object\'s lifetime.'
     ],
 
     task: 'Write auto isDead = [](int hp) { return hp <= 0; }; then call isDead(0).',
@@ -1710,7 +1710,7 @@ export const LESSONS = [
       },
       {
         heading: '4. Understanding UPROPERTY()',
-        content: 'UPROPERTY() marks supported class members for Unreal's property system. Depending on the specifiers, properties can be exposed to the editor, Blueprints and garbage collection tracking.',
+        content: 'UPROPERTY() marks supported class members for Unreal\'s property system. Depending on the specifiers, properties can be exposed to the editor, Blueprints and garbage collection tracking.',
         code: 'UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Health")\nfloat HealAmount = 25.f;'
       },
       {
@@ -1877,7 +1877,7 @@ export const LESSONS = [
       },
       {
         heading: '6. Understanding local and world space',
-        content: 'World space describes positions relative to the game world. Local space describes positions relative to an object's own transform or parent. Choosing the correct coordinate space is important when moving and rotating objects.'
+        content: 'World space describes positions relative to the game world. Local space describes positions relative to an object\'s own transform or parent. Choosing the correct coordinate space is important when moving and rotating objects.'
       },
       {
         heading: '7. Tick performance',
@@ -2002,7 +2002,7 @@ export const LESSONS = [
       },
       {
         heading: '3. Understanding RootComponent',
-        content: 'The RootComponent is the root of an Actor's component hierarchy. Other scene components can be attached beneath it. It plays an important role in the Actor's transform hierarchy.',
+        content: 'The RootComponent is the root of an Actor\'s component hierarchy. Other scene components can be attached beneath it. It plays an important role in the Actor\'s transform hierarchy.',
         code: 'RootComponent = Mesh;'
       },
       {
@@ -2011,7 +2011,7 @@ export const LESSONS = [
       },
       {
         heading: '5. What are delegates?',
-        content: 'Delegates are Unreal's event and callback mechanism. They allow one part of a program to notify another part when something happens. They are useful for events such as a button being pressed or a pickup being collected.'
+        content: 'Delegates are Unreal\'s event and callback mechanism. They allow one part of a program to notify another part when something happens. They are useful for events such as a button being pressed or a pickup being collected.'
       },
       {
         heading: '6. Dynamic multicast delegates',
@@ -2157,7 +2157,7 @@ export const LESSONS = [
       },
       {
         heading: '6. Actor direction vectors',
-        content: 'GetActorForwardVector returns the Actor's forward direction in world space. Other useful functions include GetActorRightVector and GetActorUpVector.'
+        content: 'GetActorForwardVector returns the Actor\'s forward direction in world space. Other useful functions include GetActorRightVector and GetActorUpVector.'
       },
       {
         heading: '7. Enhanced Input',
@@ -2188,7 +2188,7 @@ export const LESSONS = [
       },
       {
         code: 'GetActorForwardVector()',
-        explanation: 'Gets the Actor's forward direction.'
+        explanation: 'Gets the Actor\'s forward direction.'
       },
       {
         code: 'AddMovementInput(..., Value)',
@@ -2333,7 +2333,7 @@ export const LESSONS = [
       },
       {
         code: 'AddDynamic(this, &APickup::OnOverlap)',
-        explanation: 'Connects the Actor's callback function to the overlap event.'
+        explanation: 'Connects the Actor\'s callback function to the overlap event.'
       }
     ],
 
@@ -2461,7 +2461,7 @@ export const LESSONS = [
       },
       {
         code: 'GetWorldTimerManager()',
-        explanation: 'Accesses the timer manager associated with the Actor's world.'
+        explanation: 'Accesses the timer manager associated with the Actor\'s world.'
       },
       {
         code: '&ASpawner::Spawn',
@@ -2512,7 +2512,7 @@ export const LESSONS = [
       },
       {
         question: 'What does the looping argument control?',
-        options: ['Whether the timer repeats', 'The Actor location', 'The player's health', 'The compiler'],
+        options: ['Whether the timer repeats', 'The Actor location', 'The player\'s health', 'The compiler'],
         answer: 0
       },
       {
