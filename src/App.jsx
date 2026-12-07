@@ -28,7 +28,7 @@ const emptyProgress = () => ({
 })
 
 // Migrate progress from the previous version, which stored
-// all 18 lessons in one combined list.
+// all lessons in one combined list.
 function loadProgress() {
   const empty = {
     standard: emptyProgress(),
@@ -54,8 +54,7 @@ function loadProgress() {
       }
     }
 
-    // Old format: standard lessons were indexes 0-13,
-    // Unreal lessons were indexes 14-17.
+    // Old format
     if (saved.code && saved.done) {
       const standard = emptyProgress()
       const unreal = emptyProgress()
@@ -84,7 +83,7 @@ function loadProgress() {
 
       standard.cur = Math.min(
         saved.cur || 0,
-        STANDARD_LESSONS.length - 1
+        Math.max(0, STANDARD_LESSONS.length - 1)
       )
 
       unreal.cur = 0
@@ -98,6 +97,20 @@ function loadProgress() {
   return empty
 }
 
+// Supports quiz answers stored either as an option index
+// or as the actual answer text.
+function isCorrectAnswer(question, selectedIndex) {
+  if (typeof question.answer === 'number') {
+    return selectedIndex === question.answer
+  }
+
+  if (typeof question.answer === 'string') {
+    return question.options[selectedIndex] === question.answer
+  }
+
+  return false
+}
+
 export default function App() {
   const [mode, setMode] = useState('standard')
   const [progress, setProgress] = useState(loadProgress)
@@ -107,18 +120,24 @@ export default function App() {
   const [out, setOut] = useState('')
   const [running, setRunning] = useState(false)
 
+  // Stores quiz answers for the currently selected lesson.
+  const [quizAnswers, setQuizAnswers] = useState({})
+
   const L = LESSON_SETS[mode]
   const st = progress[mode]
 
-  const i = Math.min(st.cur, L.length - 1)
+  const i = Math.min(st.cur, Math.max(0, L.length - 1))
   const les = L[i]
 
-  const code =
-    st.code[i] !== undefined
+  const code = les
+    ? st.code[i] !== undefined
       ? st.code[i]
-      : les.start
+      : les.start || ''
+    : ''
 
-  const dn = Object.keys(st.done).length
+  const dn = Object.keys(st.done).filter(
+    key => st.done[key]
+  ).length
 
   useEffect(() => {
     startParticles(document.getElementById('ag'))
@@ -132,6 +151,7 @@ export default function App() {
     }
   }, [progress])
 
+  // Group lessons by level.
   const levels = useMemo(() => {
     const groups = []
 
@@ -159,6 +179,7 @@ export default function App() {
   const go = n => {
     setRes(null)
     setOut('')
+    setQuizAnswers({})
 
     updateModeProgress(previous => ({
       ...previous,
@@ -181,10 +202,12 @@ export default function App() {
     setRes(null)
     setOut('')
     setMsg('')
+    setQuizAnswers({})
   }
 
+  // Validate the user's code against the lesson requirements.
   const check = () => {
-    const missing = les.chk
+    const missing = (les.chk || [])
       .filter(([pattern]) => !pattern.test(code))
       .map(([, hint]) => hint)
 
@@ -211,6 +234,7 @@ export default function App() {
     }
   }
 
+  // Allow Tab key indentation in the editor.
   const onKey = event => {
     if (event.key !== 'Tab') return
 
@@ -231,6 +255,7 @@ export default function App() {
     })
   }
 
+  // Compile and run standard C++.
   const run = async () => {
     setRes(null)
     setOut('')
@@ -270,11 +295,12 @@ export default function App() {
   }
 
   const reset = () => {
-    edit(les.start)
+    edit(les.start || '')
     setRes(null)
     setOut('')
   }
 
+  // Export progress and code as a ZIP file.
   const exportZip = async () => {
     const zip = new JSZip()
 
@@ -291,7 +317,7 @@ export default function App() {
         const source =
           saved.code[index] !== undefined
             ? saved.code[index]
-            : lesson.start
+            : lesson.start || ''
 
         zip.file(
           `${currentMode}/${pad(index)}_${slug(lesson.t)}.cpp`,
@@ -316,6 +342,7 @@ export default function App() {
     setMsg('Progress ZIP downloaded.')
   }
 
+  // Import previously exported progress.
   const importZip = async event => {
     const file = event.target.files[0]
 
@@ -337,7 +364,6 @@ export default function App() {
       if (imported.standard && imported.unreal) {
         restored = imported
       } else if (imported.code && imported.done) {
-        // Also allow importing an older progress ZIP.
         localStorage.setItem(KEY, JSON.stringify(imported))
         restored = loadProgress()
       } else {
@@ -357,6 +383,7 @@ export default function App() {
 
       setRes(null)
       setOut('')
+      setQuizAnswers({})
       setMsg('Progress restored successfully.')
     } catch (error) {
       console.error(error)
@@ -366,107 +393,258 @@ export default function App() {
     event.target.value = ''
   }
 
-  return (
-    <>
-      <div className="mode-selector">
-        <button
-          className={mode === 'standard' ? 'active' : ''}
-          onClick={() => switchMode('standard')}
-        >
-          Standard C++
-        </button>
+  // Select an answer in a quiz.
+  const selectQuizAnswer = (questionIndex, optionIndex) => {
+    setQuizAnswers(previous => ({
+      ...previous,
+      [questionIndex]: optionIndex
+    }))
+  }
 
-        <button
-          className={mode === 'unreal' ? 'active' : ''}
-          onClick={() => switchMode('unreal')}
-        >
-          Unreal Engine C++
-        </button>
-      </div>
+  // -----------------------------------------
+  // Detailed lesson renderer
+  // -----------------------------------------
 
-      <header>
-        <div>
-          <h1>C++ for Unreal Engine Academy</h1>
+  const renderList = (items, className = '') => {
+    if (!Array.isArray(items) || items.length === 0) return null
 
-          <div className="mu">
-            {mode === 'standard'
-              ? 'Learn standard C++ fundamentals and practise with an online compiler.'
-              : 'Learn how C++ is used inside Unreal Engine.'}
-          </div>
+    return (
+      <ul className={className}>
+        {items.map((item, index) => (
+          <li key={index}>{item}</li>
+        ))}
+      </ul>
+    )
+  }
+
+  const renderDetailedLesson = () => {
+    const objectives = les.objectives || []
+    const prerequisites = les.prerequisites || []
+    const sections = les.sections || []
+    const explanations = les.codeExplanation || []
+    const mistakes = les.commonMistakes || []
+    const practice = les.practice || []
+    const quiz = les.quiz || []
+    const summary = les.summary || []
+
+    return (
+      <>
+        {/* Lesson heading */}
+        <div className="lv" style={{ margin: 0 }}>
+          {les.lv} · Lesson {i + 1} of {L.length}
+
+          {st.done[i] && (
+            <span className="tag"> ✓ completed</span>
+          )}
         </div>
 
-        <div>
-          <div className="mu">
-            {dn}/{L.length} lessons completed
-          </div>
+        <h2>{les.t}</h2>
 
-          <div className="bar">
-            <i
-              style={{
-                width: `${dn / L.length * 100}%`
-              }}
-            />
-          </div>
-        </div>
-      </header>
+        {/* Introduction */}
+        <section className="lesson-section">
+          <h3>Introduction</h3>
 
-      <div className="row" style={{ marginBottom: 12 }}>
-        <button className="btn" onClick={exportZip}>
-          Save progress as ZIP
-        </button>
+          <p>
+            {les.introduction || les.txt}
+          </p>
+        </section>
 
-        <label className="btn g" style={{ cursor: 'pointer' }}>
-          Import progress
+        {/* Learning objectives */}
+        {objectives.length > 0 && (
+          <section className="lesson-section">
+            <h3>What you will learn</h3>
 
-          <input
-            type="file"
-            accept=".zip"
-            onChange={importZip}
-            style={{ display: 'none' }}
-          />
-        </label>
+            {renderList(objectives)}
+          </section>
+        )}
 
-        <span className="mu">{msg}</span>
-      </div>
+        {/* Prerequisites */}
+        {prerequisites.length > 0 && (
+          <section className="lesson-section">
+            <h3>Before you begin</h3>
 
-      <div className="grid">
-        <nav className="card side">
-          {levels.map(group => (
-            <div key={group.lv}>
-              <div className="lv">{group.lv}</div>
+            {renderList(prerequisites)}
+          </section>
+        )}
 
-              {group.items.map(index => (
-                <button
-                  key={index}
-                  className={index === i ? 'on' : ''}
-                  onClick={() => go(index)}
-                >
-                  {pad(index)}. {L[index].t}
-                  {st.done[index] ? ' ✓' : ''}
-                </button>
-              ))}
-            </div>
-          ))}
-        </nav>
+        {/* Detailed lesson sections */}
+        {sections.map((section, index) => (
+          <section className="lesson-section" key={index}>
+            <h3>{section.heading}</h3>
 
-        <main className="card fade" key={`${mode}-${i}`}>
-          <div className="lv" style={{ margin: 0 }}>
-            {les.lv} · Lesson {i + 1} of {L.length}
+            <p>{section.content}</p>
 
-            {st.done[i] && (
-              <span className="tag"> ✓ completed</span>
+            {section.code && (
+              <pre>
+                <code>{section.code}</code>
+              </pre>
             )}
-          </div>
+          </section>
+        ))}
 
-          <h2>{les.t}</h2>
+        {/* Full example */}
+        <section className="lesson-section">
+          <h3>Complete example</h3>
 
-          <p>{les.txt}</p>
+          <p>
+            Study the following example and pay attention to how
+            the different parts work together.
+          </p>
 
-          <b>Example</b>
+          <pre>
+            <code>{les.fullExample || les.ex}</code>
+          </pre>
+        </section>
 
-          <pre>{les.ex}</pre>
+        {/* Explanation of code */}
+        {explanations.length > 0 && (
+          <section className="lesson-section">
+            <h3>Understanding the code</h3>
 
-          <b>Your task:</b> {les.task}
+            {explanations.map((item, index) => (
+              <div className="code-explanation" key={index}>
+                <pre>
+                  <code>{item.code}</code>
+                </pre>
+
+                <p>{item.explanation}</p>
+              </div>
+            ))}
+          </section>
+        )}
+
+        {/* Real-world application */}
+        {les.realWorldExample && (
+          <section className="lesson-section">
+            <h3>How this is used in game development</h3>
+
+            <p>{les.realWorldExample}</p>
+          </section>
+        )}
+
+        {/* Common mistakes */}
+        {mistakes.length > 0 && (
+          <section className="lesson-section">
+            <h3>Common mistakes to avoid</h3>
+
+            {renderList(mistakes)}
+          </section>
+        )}
+
+        {/* Practice questions */}
+        {practice.length > 0 && (
+          <section className="lesson-section">
+            <h3>Practice questions</h3>
+
+            <p>
+              Try answering these questions before looking at
+              the hints.
+            </p>
+
+            {practice.map((item, index) => (
+              <div className="practice-item" key={index}>
+                <p>
+                  <strong>
+                    {index + 1}. {item.question}
+                  </strong>
+                </p>
+
+                {item.hint && (
+                  <details>
+                    <summary>Show hint</summary>
+                    <p>{item.hint}</p>
+                  </details>
+                )}
+              </div>
+            ))}
+          </section>
+        )}
+
+        {/* Interactive quiz */}
+        {quiz.length > 0 && (
+          <section className="lesson-section">
+            <h3>Test your understanding</h3>
+
+            {quiz.map((question, questionIndex) => {
+              const selected = quizAnswers[questionIndex]
+
+              const answered = selected !== undefined
+
+              const correct = answered
+                ? isCorrectAnswer(question, selected)
+                : false
+
+              return (
+                <div className="quiz-item" key={questionIndex}>
+                  <p>
+                    <strong>
+                      {questionIndex + 1}. {question.question}
+                    </strong>
+                  </p>
+
+                  <div className="quiz-options">
+                    {question.options.map((option, optionIndex) => (
+                      <button
+                        type="button"
+                        key={optionIndex}
+                        className={
+                          'quiz-option' +
+                          (selected === optionIndex ? ' selected' : '')
+                        }
+                        onClick={() =>
+                          selectQuizAnswer(questionIndex, optionIndex)
+                        }
+                      >
+                        {String.fromCharCode(65 + optionIndex)}. {option}
+                      </button>
+                    ))}
+                  </div>
+
+                  {answered && (
+                    <p className={correct ? 'quiz-correct' : 'quiz-incorrect'}>
+                      {correct
+                        ? 'Correct! Well done.'
+                        : 'Not quite. Try again.'}
+                    </p>
+                  )}
+
+                  {answered && !correct && question.explanation && (
+                    <p>{question.explanation}</p>
+                  )}
+                </div>
+              )
+            })}
+
+            <p>
+              Score: {
+                quiz.filter((question, index) =>
+                  quizAnswers[index] !== undefined &&
+                  isCorrectAnswer(question, quizAnswers[index])
+                ).length
+              } / {quiz.length}
+            </p>
+          </section>
+        )}
+
+        {/* Lesson summary */}
+        {summary.length > 0 && (
+          <section className="lesson-section">
+            <h3>Lesson summary</h3>
+
+            {renderList(summary)}
+          </section>
+        )}
+
+        {/* Task and editor */}
+        <section className="lesson-section">
+          <h3>Your task</h3>
+
+          <p>{les.task}</p>
+
+          <p>
+            Write your solution in the editor below. When you are
+            ready, click <strong>Check my code</strong>.
+          </p>
 
           <textarea
             spellCheck="false"
@@ -513,6 +691,7 @@ export default function App() {
             </button>
           </div>
 
+          {/* Code validation result */}
           {res && (
             <div className={'res ' + (res.ok ? 'ok' : '')}>
               {!res.ok && 'Not quite yet. Missing:'}
@@ -525,7 +704,110 @@ export default function App() {
             </div>
           )}
 
+          {/* Compiler output */}
           {out && <pre>{out}</pre>}
+        </section>
+      </>
+    )
+  }
+
+  // -----------------------------------------
+  // Main application UI
+  // -----------------------------------------
+
+  return (
+    <>
+      {/* Mode selection */}
+      <div className="mode-selector">
+        <button
+          className={mode === 'standard' ? 'active' : ''}
+          onClick={() => switchMode('standard')}
+        >
+          Standard C++
+        </button>
+
+        <button
+          className={mode === 'unreal' ? 'active' : ''}
+          onClick={() => switchMode('unreal')}
+        >
+          Unreal Engine C++
+        </button>
+      </div>
+
+      {/* Header */}
+      <header>
+        <div>
+          <h1>C++ for Unreal Engine Academy</h1>
+
+          <div className="mu">
+            {mode === 'standard'
+              ? 'Learn standard C++ fundamentals and practise with an online compiler.'
+              : 'Learn how C++ is used inside Unreal Engine.'}
+          </div>
+        </div>
+
+        <div>
+          <div className="mu">
+            {dn}/{L.length} lessons completed
+          </div>
+
+          <div className="bar">
+            <i
+              style={{
+                width: `${L.length ? (dn / L.length) * 100 : 0}%`
+              }}
+            />
+          </div>
+        </div>
+      </header>
+
+      {/* Import and export controls */}
+      <div className="row" style={{ marginBottom: 12 }}>
+        <button className="btn" onClick={exportZip}>
+          Save progress as ZIP
+        </button>
+
+        <label className="btn g" style={{ cursor: 'pointer' }}>
+          Import progress
+
+          <input
+            type="file"
+            accept=".zip"
+            onChange={importZip}
+            style={{ display: 'none' }}
+          />
+        </label>
+
+        <span className="mu">{msg}</span>
+      </div>
+
+      {/* Main layout */}
+      <div className="grid">
+        {/* Lesson navigation */}
+        <nav className="card side">
+          {levels.map(group => (
+            <div key={group.lv}>
+              <div className="lv">{group.lv}</div>
+
+              {group.items.map(index => (
+                <button
+                  key={index}
+                  className={index === i ? 'on' : ''}
+                  onClick={() => go(index)}
+                >
+                  {pad(index)}. {L[index].t}
+                  {st.done[index] ? ' ✓' : ''}
+                </button>
+              ))}
+            </div>
+          ))}
+        </nav>
+
+        {/* Lesson content */}
+        <main className="card fade" key={`${mode}-${i}`}>
+          {les
+            ? renderDetailedLesson()
+            : <p>No lessons are available in this mode yet.</p>}
         </main>
       </div>
     </>
