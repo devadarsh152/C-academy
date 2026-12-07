@@ -454,7 +454,7 @@ export const LESSONS = [
       },
       {
         heading: '2. Return types',
-        content: 'A function's return type specifies what kind of value it gives back. int returns an integer, float returns a floating-point value and void means the function does not return a value.',
+        content: "A function's return type specifies what kind of value it gives back: int returns an integer, float returns a floating-point value and void means the function does not return a value.",
         code: 'int GetScore() {\n    return 100;\n}'
       },
       {
