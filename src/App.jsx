@@ -12,6 +12,7 @@ const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, 
 const load = () => { try { const s = localStorage.getItem(KEY); if (s) return JSON.parse(s) } catch {} return { cur: 0, code: {}, done: {} } }
 
 export default function App() {
+  const [mode, setMode] = useState('standard')
   const [st, setSt] = useState(load)
   const [res, setRes] = useState(null)
   const [msg, setMsg] = useState('')
@@ -69,6 +70,23 @@ export default function App() {
   }
 
   return (
+    <div className="mode-selector">
+
+  <button
+    className={mode === 'standard' ? 'active' : ''}
+    onClick={() => setMode('standard')}
+  >
+    Standard C++
+  </button>
+
+  <button
+    className={mode === 'unreal' ? 'active' : ''}
+    onClick={() => setMode('unreal')}
+  >
+    Unreal Engine C++
+  </button>
+
+</div>
     <div>
       <header>
         <div><h1>C++ for Unreal Engine Academy</h1><div className="mu">Learn by reading, then typing real code. Progress auto-saves in this browser.</div></div>
