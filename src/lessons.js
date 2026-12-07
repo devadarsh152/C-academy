@@ -1304,7 +1304,7 @@ export const LESSONS = [
       },
       {
         heading: '7. Choosing the correct pointer',
-        content: 'Use ownership models deliberately. Standard smart pointers are not interchangeable with Unreal UObject pointer systems. Follow Unreal's object creation, ownership and garbage collection rules when working with engine objects.'
+        content: "Use ownership models deliberately. Standard smart pointers are not interchangeable with Unreal UObject pointer systems. Follow Unreal's object creation, ownership and garbage collection rules when working with engine objects."
       }
     ],
 
