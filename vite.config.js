@@ -2,7 +2,7 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
 export default defineConfig({
-  base: '/cpp-unreal-academy/',
+  base: '/C-academy/',
 
   plugins: [react()],
 
