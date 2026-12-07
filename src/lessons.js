@@ -1335,7 +1335,7 @@ export const LESSONS = [
       }
     ],
 
-    realWorldExample: 'A game may create temporary data objects, resource managers or shared data structures. In Unreal, UObject-derived objects are managed through the engine's object system, so using ordinary C++ delete on them is not the correct approach.',
+    realWorldExample: 'A game may create temporary data objects, resource managers or shared data structures. In Unreal, UObject-derived objects are managed through the engine\'s object system, so using ordinary C++ delete on them is not the correct approach.',
 
     commonMistakes: [
       'Forgetting to release manually allocated memory.',
