@@ -1,128 +1,533 @@
 import React, { useState, useEffect, useMemo } from 'react'
 import JSZip from 'jszip'
-import JSCPP from 'JSCPP'
-import { LESSONS as L } from './lessons.js'
+
+import {
+  STANDARD_LESSONS,
+  UNREAL_LESSONS
+} from './lessons.js'
+
+import { compileCpp } from './compiler.js'
 import { startParticles, burst } from './effects.js'
 
 const KEY = 'cppUnrealAcademy'
-// Code using these can only be built by Unreal Build Tool, so we only structure-check it.
-const UE = /UCLASS|GENERATED_BODY|UPROPERTY|UFUNCTION|AActor|FVector|DeltaTime|CreateDefaultSubobject|TArray|FTimerHandle|GetWorld\(|AddMovementInput|UE_LOG/
+
+const LESSON_SETS = {
+  standard: STANDARD_LESSONS,
+  unreal: UNREAL_LESSONS
+}
+
 const pad = n => String(n + 1).padStart(2, '0')
-const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '')
-const load = () => { try { const s = localStorage.getItem(KEY); if (s) return JSON.parse(s) } catch {} return { cur: 0, code: {}, done: {} } }
+
+const slug = s =>
+  s.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '')
+
+const emptyProgress = () => ({
+  cur: 0,
+  code: {},
+  done: {}
+})
+
+// Migrate progress from the previous version, which stored
+// all 18 lessons in one combined list.
+function loadProgress() {
+  const empty = {
+    standard: emptyProgress(),
+    unreal: emptyProgress()
+  }
+
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY))
+
+    if (!saved) return empty
+
+    // New format
+    if (saved.standard && saved.unreal) {
+      return {
+        standard: {
+          ...emptyProgress(),
+          ...saved.standard
+        },
+        unreal: {
+          ...emptyProgress(),
+          ...saved.unreal
+        }
+      }
+    }
+
+    // Old format: standard lessons were indexes 0-13,
+    // Unreal lessons were indexes 14-17.
+    if (saved.code && saved.done) {
+      const standard = emptyProgress()
+      const unreal = emptyProgress()
+
+      for (let n = 0; n < STANDARD_LESSONS.length; n++) {
+        if (saved.code[n] !== undefined) {
+          standard.code[n] = saved.code[n]
+        }
+
+        if (saved.done[n]) {
+          standard.done[n] = true
+        }
+      }
+
+      for (let n = 0; n < UNREAL_LESSONS.length; n++) {
+        const oldIndex = n + STANDARD_LESSONS.length
+
+        if (saved.code[oldIndex] !== undefined) {
+          unreal.code[n] = saved.code[oldIndex]
+        }
+
+        if (saved.done[oldIndex]) {
+          unreal.done[n] = true
+        }
+      }
+
+      standard.cur = Math.min(
+        saved.cur || 0,
+        STANDARD_LESSONS.length - 1
+      )
+
+      unreal.cur = 0
+
+      return { standard, unreal }
+    }
+  } catch (error) {
+    console.error('Could not load progress:', error)
+  }
+
+  return empty
+}
 
 export default function App() {
   const [mode, setMode] = useState('standard')
-  const [st, setSt] = useState(load)
+  const [progress, setProgress] = useState(loadProgress)
+
   const [res, setRes] = useState(null)
   const [msg, setMsg] = useState('')
   const [out, setOut] = useState('')
-  useEffect(() => startParticles(document.getElementById('ag')), [])
-  useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify(st)) } catch {} }, [st])
+  const [running, setRunning] = useState(false)
 
-  const i = st.cur, les = L[i]
-  const code = st.code[i] !== undefined ? st.code[i] : les.start
+  const L = LESSON_SETS[mode]
+  const st = progress[mode]
+
+  const i = Math.min(st.cur, L.length - 1)
+  const les = L[i]
+
+  const code =
+    st.code[i] !== undefined
+      ? st.code[i]
+      : les.start
+
   const dn = Object.keys(st.done).length
-  const levels = useMemo(() => {
-    const g = []; L.forEach((l, n) => { if (!g.length || g.at(-1).lv !== l.lv) g.push({ lv: l.lv, items: [] }); g.at(-1).items.push(n) }); return g
+
+  useEffect(() => {
+    startParticles(document.getElementById('ag'))
   }, [])
 
-  const go = n => { setRes(null); setOut(''); setSt({ ...st, cur: n }) }
-  const edit = v => setSt({ ...st, code: { ...st.code, [i]: v } })
-  const check = () => {
-    const miss = les.chk.filter(c => !c[0].test(code)).map(c => c[1])
-    if (!miss.length) { setSt({ ...st, done: { ...st.done, [i]: true } }); burst(); setRes({ ok: true, m: ['All checks passed. Lesson complete!'] }) }
-    else setRes({ ok: false, m: miss })
-  }
-  const onKey = e => {
-    if (e.key !== 'Tab') return
-    e.preventDefault(); const t = e.target, a = t.selectionStart
-    edit(code.slice(0, a) + '    ' + code.slice(t.selectionEnd))
-    setTimeout(() => { t.selectionStart = t.selectionEnd = a + 4 })
-  }
-  const run = async () => {
-    if (UE.test(code)) return setOut('Unreal-specific code can only be built by Unreal Build Tool. Use "Check my code", then compile it in your UE project.')
-    if (!/\bmain\s*\(/.test(code)) return setOut('Add an int main() to run this code.')
-    setOut('Compiling...')
-    try { // 1) real g++ through server.js
-      const r = await fetch('/compile', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) })
-      const j = await r.json(); return setOut((j.ok ? '[real g++ build]\n' : '[g++ errors]\n') + j.output)
-    } catch {}
-    try { // 2) fallback: basic in-browser interpreter
-      let o = ''; JSCPP.run(code, '', { stdio: { write: t => { o += t } } }); setOut('[in-browser interpreter]\n' + o)
-    } catch (e) { setOut('Error: ' + (e.message || e) + '\n(Start server.js for real g++ compiling.)') }
-  }
-  const exportZip = async () => {
-    const z = new JSZip(); z.file('progress.json', JSON.stringify(st, null, 2))
-    L.forEach((l, n) => z.file(`lessons/${pad(n)}_${slug(l.t)}.cpp`, `// ${l.t}${st.done[n] ? ' [COMPLETED]' : ''}\n` + (st.code[n] ?? l.start)))
-    const blob = await z.generateAsync({ type: 'blob' })
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'cpp-unreal-progress.zip'; a.click()
-    setMsg('Progress zip downloaded.')
-  }
-  const importZip = async e => {
-    const f = e.target.files[0]; if (!f) return
+  useEffect(() => {
     try {
-      const z = await JSZip.loadAsync(f), o = JSON.parse(await z.file('progress.json').async('string'))
-      if (typeof o.cur !== 'number' || !o.code || !o.done) throw 0
-      setSt(o); setRes(null); setMsg('Progress restored.')
-    } catch { setMsg('Could not read that zip. Use one exported from this site.') }
-    e.target.value = ''
+      localStorage.setItem(KEY, JSON.stringify(progress))
+    } catch (error) {
+      console.error('Could not save progress:', error)
+    }
+  }, [progress])
+
+  const levels = useMemo(() => {
+    const groups = []
+
+    L.forEach((lesson, index) => {
+      if (!groups.length || groups.at(-1).lv !== lesson.lv) {
+        groups.push({
+          lv: lesson.lv,
+          items: []
+        })
+      }
+
+      groups.at(-1).items.push(index)
+    })
+
+    return groups
+  }, [L])
+
+  const updateModeProgress = updater => {
+    setProgress(previous => ({
+      ...previous,
+      [mode]: updater(previous[mode])
+    }))
+  }
+
+  const go = n => {
+    setRes(null)
+    setOut('')
+
+    updateModeProgress(previous => ({
+      ...previous,
+      cur: n
+    }))
+  }
+
+  const edit = value => {
+    updateModeProgress(previous => ({
+      ...previous,
+      code: {
+        ...previous.code,
+        [i]: value
+      }
+    }))
+  }
+
+  const switchMode = nextMode => {
+    setMode(nextMode)
+    setRes(null)
+    setOut('')
+    setMsg('')
+  }
+
+  const check = () => {
+    const missing = les.chk
+      .filter(([pattern]) => !pattern.test(code))
+      .map(([, hint]) => hint)
+
+    if (missing.length === 0) {
+      updateModeProgress(previous => ({
+        ...previous,
+        done: {
+          ...previous.done,
+          [i]: true
+        }
+      }))
+
+      burst()
+
+      setRes({
+        ok: true,
+        m: ['All checks passed. Lesson complete!']
+      })
+    } else {
+      setRes({
+        ok: false,
+        m: missing
+      })
+    }
+  }
+
+  const onKey = event => {
+    if (event.key !== 'Tab') return
+
+    event.preventDefault()
+
+    const textarea = event.target
+    const start = textarea.selectionStart
+    const end = textarea.selectionEnd
+
+    edit(
+      code.slice(0, start) +
+      '    ' +
+      code.slice(end)
+    )
+
+    requestAnimationFrame(() => {
+      textarea.selectionStart = textarea.selectionEnd = start + 4
+    })
+  }
+
+  const run = async () => {
+    setRes(null)
+    setOut('')
+
+    if (mode === 'unreal') {
+      setOut(
+        'Unreal Engine C++ cannot be compiled directly in this browser.\n\n' +
+        'Use "Check my code" to validate this lesson, then compile the code ' +
+        'inside your Unreal Engine C++ project using Unreal Build Tool.'
+      )
+      return
+    }
+
+    if (!/\bmain\s*\(/.test(code)) {
+      setOut('Add an int main() function before compiling.')
+      return
+    }
+
+    setRunning(true)
+    setOut('Submitting code to the online C++ compiler...')
+
+    try {
+      const result = await compileCpp(code)
+
+      setOut(
+        `[${result.status}]\n\n${result.output}`
+      )
+    } catch (error) {
+      setOut(
+        'Compiler error:\n' +
+        (error.message || 'Something went wrong.') +
+        '\n\nCheck your internet connection and try again.'
+      )
+    } finally {
+      setRunning(false)
+    }
+  }
+
+  const reset = () => {
+    edit(les.start)
+    setRes(null)
+    setOut('')
+  }
+
+  const exportZip = async () => {
+    const zip = new JSZip()
+
+    zip.file(
+      'progress.json',
+      JSON.stringify(progress, null, 2)
+    )
+
+    for (const currentMode of ['standard', 'unreal']) {
+      const lessons = LESSON_SETS[currentMode]
+      const saved = progress[currentMode]
+
+      lessons.forEach((lesson, index) => {
+        const source =
+          saved.code[index] !== undefined
+            ? saved.code[index]
+            : lesson.start
+
+        zip.file(
+          `${currentMode}/${pad(index)}_${slug(lesson.t)}.cpp`,
+          `// ${lesson.t}${saved.done[index] ? ' [COMPLETED]' : ''}\n${source}`
+        )
+      })
+    }
+
+    const blob = await zip.generateAsync({
+      type: 'blob'
+    })
+
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+
+    link.href = url
+    link.download = 'cpp-unreal-academy-progress.zip'
+    link.click()
+
+    URL.revokeObjectURL(url)
+
+    setMsg('Progress ZIP downloaded.')
+  }
+
+  const importZip = async event => {
+    const file = event.target.files[0]
+
+    if (!file) return
+
+    try {
+      const zip = await JSZip.loadAsync(file)
+
+      if (!zip.file('progress.json')) {
+        throw new Error('Missing progress file')
+      }
+
+      const imported = JSON.parse(
+        await zip.file('progress.json').async('string')
+      )
+
+      let restored
+
+      if (imported.standard && imported.unreal) {
+        restored = imported
+      } else if (imported.code && imported.done) {
+        // Also allow importing an older progress ZIP.
+        localStorage.setItem(KEY, JSON.stringify(imported))
+        restored = loadProgress()
+      } else {
+        throw new Error('Invalid progress format')
+      }
+
+      setProgress({
+        standard: {
+          ...emptyProgress(),
+          ...restored.standard
+        },
+        unreal: {
+          ...emptyProgress(),
+          ...restored.unreal
+        }
+      })
+
+      setRes(null)
+      setOut('')
+      setMsg('Progress restored successfully.')
+    } catch (error) {
+      console.error(error)
+      setMsg('Could not read that ZIP. Use one exported from this site.')
+    }
+
+    event.target.value = ''
   }
 
   return (
-    <div className="mode-selector">
+    <>
+      <div className="mode-selector">
+        <button
+          className={mode === 'standard' ? 'active' : ''}
+          onClick={() => switchMode('standard')}
+        >
+          Standard C++
+        </button>
 
-  <button
-    className={mode === 'standard' ? 'active' : ''}
-    onClick={() => setMode('standard')}
-  >
-    Standard C++
-  </button>
+        <button
+          className={mode === 'unreal' ? 'active' : ''}
+          onClick={() => switchMode('unreal')}
+        >
+          Unreal Engine C++
+        </button>
+      </div>
 
-  <button
-    className={mode === 'unreal' ? 'active' : ''}
-    onClick={() => setMode('unreal')}
-  >
-    Unreal Engine C++
-  </button>
-
-</div>
-    <div>
       <header>
-        <div><h1>C++ for Unreal Engine Academy</h1><div className="mu">Learn by reading, then typing real code. Progress auto-saves in this browser.</div></div>
-        <div><div className="mu">{dn}/{L.length} lessons done</div><div className="bar"><i style={{ width: dn / L.length * 100 + '%' }} /></div></div>
+        <div>
+          <h1>C++ for Unreal Engine Academy</h1>
+
+          <div className="mu">
+            {mode === 'standard'
+              ? 'Learn standard C++ fundamentals and practise with an online compiler.'
+              : 'Learn how C++ is used inside Unreal Engine.'}
+          </div>
+        </div>
+
+        <div>
+          <div className="mu">
+            {dn}/{L.length} lessons completed
+          </div>
+
+          <div className="bar">
+            <i
+              style={{
+                width: `${dn / L.length * 100}%`
+              }}
+            />
+          </div>
+        </div>
       </header>
+
       <div className="row" style={{ marginBottom: 12 }}>
-        <button className="btn" onClick={exportZip}>Save progress as ZIP</button>
-        <label className="btn g" style={{ cursor: 'pointer' }}>Import progress<input type="file" accept=".zip" onChange={importZip} style={{ display: 'none' }} /></label>
+        <button className="btn" onClick={exportZip}>
+          Save progress as ZIP
+        </button>
+
+        <label className="btn g" style={{ cursor: 'pointer' }}>
+          Import progress
+
+          <input
+            type="file"
+            accept=".zip"
+            onChange={importZip}
+            style={{ display: 'none' }}
+          />
+        </label>
+
         <span className="mu">{msg}</span>
       </div>
+
       <div className="grid">
         <nav className="card side">
-          {levels.map(g => (
-            <div key={g.lv}><div className="lv">{g.lv}</div>
-              {g.items.map(n => <button key={n} className={n === i ? 'on' : ''} onClick={() => go(n)}>{pad(n)}. {L[n].t}{st.done[n] ? ' ✓' : ''}</button>)}
+          {levels.map(group => (
+            <div key={group.lv}>
+              <div className="lv">{group.lv}</div>
+
+              {group.items.map(index => (
+                <button
+                  key={index}
+                  className={index === i ? 'on' : ''}
+                  onClick={() => go(index)}
+                >
+                  {pad(index)}. {L[index].t}
+                  {st.done[index] ? ' ✓' : ''}
+                </button>
+              ))}
             </div>
           ))}
         </nav>
-        <main className="card fade" key={i}>
-          <div className="lv" style={{ margin: 0 }}>{les.lv} · Lesson {i + 1} of {L.length} {st.done[i] && <span className="tag">✓ completed</span>}</div>
-          <h2>{les.t}</h2><p>{les.txt}</p>
-          <b>Example</b><pre>{les.ex}</pre>
-          <b>Your task:</b> {les.task}
-          <textarea spellCheck="false" value={code} onChange={e => edit(e.target.value)} onKeyDown={onKey} aria-label="C++ code editor" />
-          <div className="row">
-            <button className="btn" onClick={check}>Check my code</button>
-            <button className="btn" style={{ background: '#16a34a' }} onClick={run}>▶ Compile &amp; Run</button>
-            <button className="btn g" onClick={() => { edit(les.start); setRes(null); setOut('') }}>Reset</button>
-            <span style={{ flex: 1 }} />
-            <button className="btn g" disabled={i === 0} onClick={() => go(i - 1)}>← Prev</button>
-            <button className="btn g" disabled={i === L.length - 1} onClick={() => go(i + 1)}>Next →</button>
+
+        <main className="card fade" key={`${mode}-${i}`}>
+          <div className="lv" style={{ margin: 0 }}>
+            {les.lv} · Lesson {i + 1} of {L.length}
+
+            {st.done[i] && (
+              <span className="tag"> ✓ completed</span>
+            )}
           </div>
-          {res && <div className={'res ' + (res.ok ? 'ok' : '')}>{!res.ok && 'Not quite yet. Missing:'}<ul style={{ margin: '4px 0 0' }}>{res.m.map((m, k) => <li key={k}>{m}</li>)}</ul></div>}
+
+          <h2>{les.t}</h2>
+
+          <p>{les.txt}</p>
+
+          <b>Example</b>
+
+          <pre>{les.ex}</pre>
+
+          <b>Your task:</b> {les.task}
+
+          <textarea
+            spellCheck="false"
+            value={code}
+            onChange={event => edit(event.target.value)}
+            onKeyDown={onKey}
+            aria-label="C++ code editor"
+          />
+
+          <div className="row">
+            <button className="btn" onClick={check}>
+              Check my code
+            </button>
+
+            <button
+              className="btn"
+              style={{ background: '#16a34a' }}
+              onClick={run}
+              disabled={running}
+            >
+              {running ? 'Compiling...' : '▶ Compile & Run'}
+            </button>
+
+            <button className="btn g" onClick={reset}>
+              Reset
+            </button>
+
+            <span style={{ flex: 1 }} />
+
+            <button
+              className="btn g"
+              disabled={i === 0}
+              onClick={() => go(i - 1)}
+            >
+              ← Prev
+            </button>
+
+            <button
+              className="btn g"
+              disabled={i === L.length - 1}
+              onClick={() => go(i + 1)}
+            >
+              Next →
+            </button>
+          </div>
+
+          {res && (
+            <div className={'res ' + (res.ok ? 'ok' : '')}>
+              {!res.ok && 'Not quite yet. Missing:'}
+
+              <ul style={{ margin: '4px 0 0' }}>
+                {res.m.map((message, index) => (
+                  <li key={index}>{message}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           {out && <pre>{out}</pre>}
         </main>
       </div>
-    </div>
+    </>
   )
 }
