@@ -28,3 +28,34 @@ h1{background:linear-gradient(90deg,#6c5ce7,#00cec9,#fd79a8,#6c5ce7);background-
 .btn{transition:transform .15s,box-shadow .2s}.btn:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(108,92,231,.45)}
 .fade{animation:fi .5s ease}@keyframes fi{from{opacity:0;transform:translateY(12px)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
+/* Learning Mode Selector */
+.mode-selector {
+  display: flex;
+  gap: 12px;
+  margin: 18px 0;
+  flex-wrap: wrap;
+}
+
+.mode-selector button {
+  padding: 11px 20px;
+  border-radius: 9px;
+  border: 1px solid var(--bd);
+  cursor: pointer;
+  background: var(--card);
+  color: var(--tx);
+  font: inherit;
+  font-weight: 600;
+  transition: all 0.2s ease;
+}
+
+.mode-selector button:hover {
+  transform: translateY(-2px);
+  border-color: var(--ac);
+}
+
+.mode-selector button.active {
+  background: var(--ac);
+  color: white;
+  border-color: var(--ac);
+  box-shadow: 0 5px 15px rgba(108, 92, 231, 0.25);
+}
