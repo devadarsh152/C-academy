@@ -1055,7 +1055,7 @@ export const LESSONS = [
       },
       {
         code: 'float weight;',
-        explanation: 'Stores the item's weight.'
+        explanation: "Stores the item's weight."
       }
     ],
 
